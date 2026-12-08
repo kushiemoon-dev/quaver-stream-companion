@@ -11,11 +11,12 @@ import (
 
 const maxRecent = 200
 
-const scoreColumnsBase = `SELECT s.Id, COALESCE(s.MapMd5,''), COALESCE(s.Grade,0), COALESCE(s.Accuracy,0), COALESCE(s.MaxCombo,0),
-		        COALESCE(s.CountMarv,0), COALESCE(s.CountPerf,0), COALESCE(s.CountGreat,0), COALESCE(s.CountGood,0), COALESCE(s.CountOkay,0), COALESCE(s.CountMiss,0),
-		        COALESCE(s.TotalScore,0), COALESCE(s.DateTime,''), MAX(COALESCE(s.Mods,0),0), COALESCE(s.PerformanceRating,0), `
-
-func (s *Store) scoreColumns() string { return scoreColumnsBase + s.mapCols() }
+func (s *Store) scoreColumns() string {
+	c := s.score.col
+	return `SELECT s.Id, COALESCE(s.MapMd5,''), COALESCE(` + c("s.Grade") + `,0), COALESCE(` + c("s.Accuracy") + `,0), COALESCE(` + c("s.MaxCombo") + `,0),
+		        COALESCE(` + c("s.CountMarv") + `,0), COALESCE(` + c("s.CountPerf") + `,0), COALESCE(` + c("s.CountGreat") + `,0), COALESCE(` + c("s.CountGood") + `,0), COALESCE(` + c("s.CountOkay") + `,0), COALESCE(` + c("s.CountMiss") + `,0),
+		        COALESCE(` + c("s.TotalScore") + `,0), COALESCE(` + c("s.DateTime") + `,''), MAX(COALESCE(` + c("s.Mods") + `,0),0), COALESCE(` + c("s.PerformanceRating") + `,0), ` + s.mapCols()
+}
 
 // scoreSelect reads a score with its map; callers add the WHERE clause.
 func (s *Store) scoreSelect() string {
@@ -80,6 +81,9 @@ func (s *Store) Recent(ctx context.Context, limit int) ([]Result, error) {
 }
 
 func (s *Store) recent(ctx context.Context, limit int) ([]Result, error) {
+	if s.score.err != nil {
+		return nil, fmt.Errorf("list recent scores: %w", s.score.err)
+	}
 	limit = min(max(limit, 1), maxRecent)
 	rows, err := s.api.QueryContext(ctx, s.scoreColumns()+`
 		 FROM (SELECT * FROM Score ORDER BY Id DESC LIMIT ?) s LEFT JOIN Map m ON m.Md5Checksum = s.MapMd5 ORDER BY s.Id DESC`, limit)
@@ -180,8 +184,9 @@ func (s *Store) applyPreviousPlays(ctx context.Context, window []scoreRow, out [
 		args = append(args, m)
 	}
 	args = append(args, disqualifyMask)
+	c := s.score.col
 	rows, err := s.api.QueryContext(ctx,
-		`SELECT MapMd5, Id, COALESCE(TotalScore,0), MAX(COALESCE(Mods,0),0) FROM Score WHERE MapMd5 IN (`+placeholders(len(md5s))+`) AND Grade <> `+strconv.Itoa(failedGrade)+` AND MAX(COALESCE(Mods,0),0) & ? = 0`, args...)
+		`SELECT MapMd5, Id, COALESCE(`+c("TotalScore")+`,0), MAX(COALESCE(`+c("Mods")+`,0),0) FROM Score WHERE MapMd5 IN (`+placeholders(len(md5s))+`) AND `+c("Grade")+` <> `+strconv.Itoa(failedGrade)+` AND MAX(COALESCE(`+c("Mods")+`,0),0) & ? = 0`, args...)
 	if err != nil {
 		return fmt.Errorf("read previous scores: %w", err)
 	}

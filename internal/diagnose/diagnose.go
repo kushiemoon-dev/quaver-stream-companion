@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 
 	"github.com/kushiemoon-dev/quaver-stream-companion/internal/keys"
 	"github.com/kushiemoon-dev/quaver-stream-companion/internal/paths"
@@ -91,23 +92,27 @@ func result(id string, err error, okDetail string) Check {
 // busyDetail is reported while Quaver holds the write lock: the database is fine, only unreadable for now.
 const busyDetail = "busy: Quaver is writing the database"
 
-func databaseCheck(err error) Check {
+func databaseCheck(lacks []string, err error) Check {
 	if scores.IsBusy(err) {
 		return Check{ID: "database", OK: true, Detail: busyDetail}
+	}
+	if err == nil && len(lacks) > 0 {
+		return Check{ID: "database", OK: true, Detail: fmt.Sprintf("readable (Score lacks: %s)", strings.Join(lacks, ", "))}
 	}
 	return result("database", err, "readable")
 }
 
-func checkDatabase(ctx context.Context, dir string) error {
+// checkDatabase returns the optional Score columns quaver.db lacks, or why it cannot be read.
+func checkDatabase(ctx context.Context, dir string) ([]string, error) {
 	st, err := scores.Open(dir)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer st.Close()
 	if _, err := st.LastPlayedMap(ctx); err != nil && !errors.Is(err, scores.ErrNotFound) {
-		return err
+		return nil, err
 	}
-	return nil
+	return st.MissingScoreColumns()
 }
 
 func checkPort(o Options) Check {

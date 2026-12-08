@@ -167,6 +167,9 @@ func serve(ctx context.Context, args []string, out, errw io.Writer) (code int) {
 			slog.Warn("cannot open the score database", "err", err)
 			return err
 		}
+		if lacks, err := store.MissingScoreColumns(); err == nil && len(lacks) > 0 {
+			slog.Warn("quaver.db Score table lacks columns; they read as 0 or empty", "columns", lacks)
+		}
 		be.set(dir, store)
 		a := app.New(b, be)
 		be.mu.Lock()

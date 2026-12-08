@@ -110,9 +110,12 @@ func (s *Store) Timeline(ctx context.Context, id int64) (Timeline, error) {
 }
 
 func (s *Store) timeline(ctx context.Context, id int64) (Timeline, error) {
+	if s.score.err != nil {
+		return Timeline{}, fmt.Errorf("read judgments of score %d: %w", id, s.score.err)
+	}
 	var raw string
 	err := s.api.QueryRowContext(ctx,
-		`SELECT COALESCE(JudgementBreakdown,'') FROM Score WHERE Id = ?`, id).Scan(&raw)
+		`SELECT COALESCE(`+s.score.col("JudgementBreakdown")+`,'') FROM Score WHERE Id = ?`, id).Scan(&raw)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Timeline{}, ErrNotFound
 	}

@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -22,6 +23,7 @@ const (
 type FakeDir struct {
 	Path      string
 	noScratch bool
+	noScore   map[string]bool // Score columns the table lacks
 }
 
 // MapRow is a row of the fake Map table.
@@ -65,6 +67,22 @@ func NewOldMapQuaverDir(t testing.TB) *FakeDir {
 // NewLegacyQuaverDir is like NewQuaverDir but its Score table has no JudgementBreakdown column.
 func NewLegacyQuaverDir(t testing.TB) *FakeDir {
 	return newDir(t, mapTable, strings.Replace(scoreTable, ", JudgementBreakdown varchar", "", 1))
+}
+
+// NewQuaverDirWithoutScoreColumns is like NewQuaverDir but its Score table lacks the named columns.
+func NewQuaverDirWithoutScoreColumns(t testing.TB, cols ...string) *FakeDir {
+	t.Helper()
+	schema, missing := scoreTable, map[string]bool{}
+	for _, name := range cols {
+		re := regexp.MustCompile(", " + name + " [a-z]+")
+		if !re.MatchString(schema) {
+			t.Fatalf("the fake Score table has no removable column %q", name)
+		}
+		schema, missing[name] = re.ReplaceAllString(schema, ""), true
+	}
+	d := newDir(t, mapTable, schema)
+	d.noScore = missing
+	return d
 }
 
 func newDir(t testing.TB, mapSchema, scoreSchema string) *FakeDir {
@@ -154,8 +172,24 @@ func (d *FakeDir) AddMap(t testing.TB, m MapRow) {
 // AddScore inserts a score row and returns its id.
 func (d *FakeDir) AddScore(t testing.TB, s ScoreRow) int64 {
 	t.Helper()
-	args := []any{s.MapMD5, s.Total, s.Grade, s.Accuracy, s.MaxCombo, s.Marv, s.Perf, s.Great, s.Good, s.Okay, s.Miss, s.Mods, s.Rating, s.Breakdown, s.Profile}
-	res := d.exec(t, `INSERT INTO Score (MapMd5, TotalScore, Grade, Accuracy, MaxCombo, CountMarv, CountPerf, CountGreat, CountGood, CountOkay, CountMiss, Mods, DateTime, PerformanceRating, JudgementBreakdown, LocalProfileId) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'2026-10-12 13:06:06',?,?,?)`, args...)
+	pairs := []struct {
+		col string
+		val any
+	}{
+		{"MapMd5", s.MapMD5}, {"TotalScore", s.Total}, {"Grade", s.Grade}, {"Accuracy", s.Accuracy},
+		{"MaxCombo", s.MaxCombo}, {"CountMarv", s.Marv}, {"CountPerf", s.Perf}, {"CountGreat", s.Great},
+		{"CountGood", s.Good}, {"CountOkay", s.Okay}, {"CountMiss", s.Miss}, {"Mods", s.Mods},
+		{"DateTime", "2026-10-12 13:06:06"}, {"PerformanceRating", s.Rating},
+		{"JudgementBreakdown", s.Breakdown}, {"LocalProfileId", s.Profile},
+	}
+	var cols, marks []string
+	var args []any
+	for _, p := range pairs {
+		if !d.noScore[p.col] {
+			cols, marks, args = append(cols, p.col), append(marks, "?"), append(args, p.val)
+		}
+	}
+	res := d.exec(t, `INSERT INTO Score (`+strings.Join(cols, ", ")+`) VALUES (`+strings.Join(marks, ",")+`)`, args...)
 	id, err := res.LastInsertId()
 	if err != nil {
 		t.Fatal(err)
