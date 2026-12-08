@@ -107,8 +107,7 @@ func settingsText(path string, redact func(string) string) string {
 		m["quaver_dir"] = redact(dir)
 	}
 	if k, ok := m["keys"].(map[string]any); ok {
-		delete(k, "k4")
-		delete(k, "k7")
+		m["keys"] = map[string]any{"enabled": k["enabled"], "layout": k["layout"]}
 	}
 	out, _ := json.MarshalIndent(m, "", "  ")
 	return string(out)
