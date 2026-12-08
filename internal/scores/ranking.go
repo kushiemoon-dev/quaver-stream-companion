@@ -79,8 +79,9 @@ func applyLocalRank(r *Result, s standing) {
 
 // boardPlays reads every play of the given maps with what the local leaderboard orders by.
 func (s *Store) boardPlays(ctx context.Context, db *sql.DB, query string, args []any) (map[string][]boardPlay, error) {
+	c := s.score.col
 	rows, err := db.QueryContext(ctx,
-		`SELECT MapMd5, Id, COALESCE(TotalScore,0), COALESCE(Grade,0), COALESCE(PerformanceRating,0), COALESCE(Accuracy,0) FROM Score WHERE `+query, args...)
+		`SELECT MapMd5, Id, COALESCE(`+c("TotalScore")+`,0), COALESCE(`+c("Grade")+`,0), COALESCE(`+c("PerformanceRating")+`,0), COALESCE(`+c("Accuracy")+`,0) FROM Score WHERE `+query, args...)
 	if err != nil {
 		return nil, fmt.Errorf("read local leaderboard: %w", err)
 	}

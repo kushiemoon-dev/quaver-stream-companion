@@ -170,7 +170,7 @@ func TestStoreTimelineWithoutBreakdownColumn(t *testing.T) {
 	if _, err := open(t, d).Timeline(context.Background(), 1); !errors.Is(err, ErrNoTimeline) {
 		t.Fatalf("err = %v, want ErrNoTimeline", err)
 	}
-	if _, err := open(t, d).Timeline(context.Background(), 99); !errors.Is(err, ErrNoTimeline) {
+	if _, err := open(t, d).Timeline(context.Background(), 99); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("unknown id on a legacy db: err = %v", err)
 	}
 }

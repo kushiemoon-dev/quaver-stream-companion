@@ -110,6 +110,7 @@ type Store struct {
 	warnedFuture atomic.Int64
 	scratch      scratchFlag
 	extras       scratchFlag
+	score        scoreTable
 }
 
 // Open opens quaverDir/quaver.db read-only.
@@ -139,7 +140,7 @@ func Open(quaverDir string) (*Store, error) {
 	db.SetConnMaxIdleTime(idleTime)
 	api.SetConnMaxIdleTime(idleTime)
 	ident, _ := fileIdentity(path)
-	st := &Store{db: db, api: api, now: time.Now, path: path, ident: ident, scratch: scratchFlag{probe: scratchColumn}, extras: scratchFlag{probe: extraProbe, fallback: extraFallback}}
+	st := &Store{db: db, api: api, now: time.Now, path: path, ident: ident, scratch: scratchFlag{probe: scratchColumn}, extras: scratchFlag{probe: extraProbe, fallback: extraFallback}, score: readScoreTable(api)}
 	st.mapCols()
 	return st, nil
 }
@@ -284,6 +285,9 @@ func (s *Store) NewestScore(ctx context.Context) (Result, error) {
 }
 
 func (s *Store) newestScore(ctx context.Context) (Result, error) {
+	if s.score.err != nil {
+		return Result{}, fmt.Errorf("read newest score: %w", s.score.err)
+	}
 	var id int64
 	err := s.db.QueryRowContext(ctx,
 		`SELECT s.Id FROM Score s LEFT JOIN Map m ON m.Md5Checksum = s.MapMd5
@@ -302,7 +306,10 @@ func (s *Store) newestScore(ctx context.Context) (Result, error) {
 // not skip rows of maps dated in the future.
 func (s *Store) MaxScoreID(ctx context.Context) (int64, error) {
 	var id int64
-	err := s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(Id),0) FROM Score`).Scan(&id)
+	err := s.score.err
+	if err == nil {
+		err = s.db.QueryRowContext(ctx, `SELECT COALESCE(MAX(Id),0) FROM Score`).Scan(&id)
+	}
 	if err != nil {
 		err = fmt.Errorf("read highest score id: %w", s.track(err))
 	} else {
@@ -318,6 +325,9 @@ func (s *Store) ScoreByID(ctx context.Context, id int64) (Result, error) {
 }
 
 func (s *Store) scoreByID(ctx context.Context, id int64) (Result, error) {
+	if s.score.err != nil {
+		return Result{}, fmt.Errorf("read score %d: %w", id, s.score.err)
+	}
 	rw, err := scanScore(s.db.QueryRowContext(ctx, s.scoreSelect()+` WHERE s.Id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Result{}, ErrNotFound
@@ -330,8 +340,9 @@ func (s *Store) scoreByID(ctx context.Context, id int64) (Result, error) {
 
 	var prevCount int
 	var prevMax int64
+	c := s.score.col
 	if err := s.db.QueryRowContext(ctx,
-		`SELECT COUNT(*), COALESCE(MAX(TotalScore),0) FROM Score WHERE MapMd5 = ? AND Id < ? AND Grade <> `+strconv.Itoa(failedGrade)+` AND MAX(COALESCE(Mods,0),0) & ? = 0 AND MAX(COALESCE(Mods,0),0) & ? = ?`,
+		`SELECT COUNT(*), COALESCE(MAX(`+c("TotalScore")+`),0) FROM Score WHERE MapMd5 = ? AND Id < ? AND `+c("Grade")+` <> `+strconv.Itoa(failedGrade)+` AND MAX(COALESCE(`+c("Mods")+`,0),0) & ? = 0 AND MAX(COALESCE(`+c("Mods")+`,0),0) & ? = ?`,
 		rw.mapMD5, id, disqualifyMask, keyMask, r.Score.ModsRaw&keyMask,
 	).Scan(&prevCount, &prevMax); err != nil {
 		return Result{}, fmt.Errorf("read previous scores of %q: %w", rw.mapMD5, err)

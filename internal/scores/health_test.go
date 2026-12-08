@@ -11,7 +11,8 @@ import (
 	"github.com/kushiemoon-dev/quaver-stream-companion/internal/testutil"
 )
 
-func lockDatabase(t *testing.T, d *testutil.FakeDir) {
+// lockDatabase holds Quaver's write lock until release runs or the test ends.
+func lockDatabase(t *testing.T, d *testutil.FakeDir) (release func()) {
 	t.Helper()
 	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(d.Path, "quaver.db"))+"?_pragma=busy_timeout(10000)")
 	if err != nil {
@@ -21,7 +22,9 @@ func lockDatabase(t *testing.T, d *testutil.FakeDir) {
 	if _, err := db.Exec("BEGIN EXCLUSIVE"); err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { db.Exec("ROLLBACK"); db.Close() })
+	release = func() { db.Exec("ROLLBACK"); db.Close() }
+	t.Cleanup(release)
+	return release
 }
 
 func TestBusyDatabaseIsRecognizedAndNotCountedAsFailure(t *testing.T) {
