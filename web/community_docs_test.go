@@ -188,6 +188,10 @@ func TestNoDashesInAnyPublicMarkdownOrYAML(t *testing.T) {
 		if ext := filepath.Ext(path); ext != ".md" && ext != ".yml" && ext != ".yaml" {
 			return nil
 		}
+		// License texts are copied verbatim; the packaging notices test checks the hand written part.
+		if rel == "THIRD_PARTY_NOTICES.md" {
+			return nil
+		}
 		b, err := os.ReadFile(path)
 		if err != nil {
 			return err

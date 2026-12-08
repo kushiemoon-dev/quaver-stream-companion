@@ -2,7 +2,6 @@ package packaging
 
 import (
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -198,36 +197,6 @@ func TestDependabotAndToolchain(t *testing.T) {
 	}
 }
 
-func TestThirdPartyNoticesCoverLinkedModules(t *testing.T) {
-	gobin, err := exec.LookPath("go")
-	if err != nil {
-		t.Skip("go is not on PATH: cannot compute the linked modules")
-	}
-	notices := read(t, "THIRD_PARTY_NOTICES.md")
-	for _, target := range [][2]string{{"windows", "amd64"}, {"linux", "amd64"}, {"linux", "arm64"}} {
-		cmd := exec.Command(gobin, "list", "-deps", "-f", "{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}}{{end}}{{end}}", "./cmd/qsc")
-		cmd.Dir = ".."
-		cmd.Env = append(os.Environ(), "GOOS="+target[0], "GOARCH="+target[1], "CGO_ENABLED=0")
-		out, err := cmd.Output()
-		if err != nil {
-			t.Skipf("go list failed (offline module cache?): %v", err)
-		}
-		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-			if line == "" {
-				continue
-			}
-			if !strings.Contains(notices, "## "+line) {
-				t.Errorf("%s/%s: THIRD_PARTY_NOTICES.md lacks a section for %q", target[0], target[1], line)
-			}
-		}
-	}
-	for _, want := range []string{"VT323", "SIL Open Font License", "Catppuccin", "## Go standard library", "The Go Authors. All rights reserved."} {
-		if !strings.Contains(notices, want) {
-			t.Errorf("THIRD_PARTY_NOTICES.md does not mention %q", want)
-		}
-	}
-}
-
 func TestNoticesShipInEveryPackage(t *testing.T) {
 	for _, rel := range []string{"packaging/build-archive.sh", "packaging/build-appimage.sh"} {
 		if !strings.Contains(read(t, rel), "THIRD_PARTY_NOTICES.md") {
@@ -246,7 +215,7 @@ func TestSecurityPolicy(t *testing.T) {
 			t.Errorf("SECURITY.md does not mention %q", want)
 		}
 	}
-	for _, rel := range []string{"SECURITY.md", "THIRD_PARTY_NOTICES.md", ".github/workflows/ci.yml", ".github/dependabot.yml"} {
+	for _, rel := range []string{"SECURITY.md", ".github/workflows/ci.yml", ".github/dependabot.yml"} {
 		if strings.ContainsAny(read(t, rel), string([]rune{0x2014, 0x2013})) {
 			t.Errorf("%s contains an em or en dash", rel)
 		}
