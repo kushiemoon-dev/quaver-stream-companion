@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-08
+
+A maintenance release with dependency updates, complete third party notices and two fixes.
+
+### Changed
+
+- The Go modules are updated: `modernc.org/sqlite` 1.63.0 with `modernc.org/libc` 1.80.1, and `golang.org/x/sys` 0.50.0.
+- `THIRD_PARTY_NOTICES.md` is generated from the linked modules and now holds every license file of each module: it gained `LICENSE-SQLITE_VEC` of `modernc.org/sqlite` and `LICENSE-LOGO` of `modernc.org/memory`. `go test ./packaging -run TestThirdPartyNotices -update` rewrites it.
+
+### Fixed
+
+- The support report (`qsc doctor --report`) no longer lists the lane key bindings, only whether lane keys are on and the layout.
+- A `Score` table without some of the columns qsc reads no longer stops the history, the last score, personal bests and the local rank. Missing values read as 0 or empty, and there is no judgment timeline without `JudgementBreakdown`. `qsc doctor` names the missing columns, and a table without `Id` or `MapMd5` fails the database check with their names.
+
 ## [0.2.0] - 2026-10-16
 
 A text output for OBS, session statistics, map details, a demo preview in the dashboard and a website with a live demo.
@@ -117,7 +131,8 @@ First release candidate, published as a pre-release.
 - A Quit button in the dashboard settings and a `qsc stop` command.
 - `qsc doctor`, `qsc version`, and release archives for Windows and Linux (amd64, arm64), a Linux AppImage and `checksums.txt`.
 
-[Unreleased]: https://github.com/kushiemoon-dev/quaver-stream-companion/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/kushiemoon-dev/quaver-stream-companion/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/kushiemoon-dev/quaver-stream-companion/releases/tag/v0.2.1
 [0.2.0]: https://github.com/kushiemoon-dev/quaver-stream-companion/releases/tag/v0.2.0
 [0.1.1]: https://github.com/kushiemoon-dev/quaver-stream-companion/releases/tag/v0.1.1
 [0.1.0]: https://github.com/kushiemoon-dev/quaver-stream-companion/releases/tag/v0.1.0
