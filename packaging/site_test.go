@@ -34,6 +34,7 @@ func TestPagesWorkflow(t *testing.T) {
 		"actions/upload-pages-artifact@",
 		"path: .site-out",
 		"actions/deploy-pages@",
+		"  deploy:\n    needs: build\n",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("pages.yml lacks %q", want)
