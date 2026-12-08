@@ -19,6 +19,7 @@ var communityFiles = []string{
 	"docs/releases/v0.1.0.md",
 	"docs/releases/v0.1.1.md",
 	"docs/releases/v0.2.0.md",
+	"docs/releases/v0.2.1.md",
 }
 
 func TestCommunityFilesExist(t *testing.T) {
