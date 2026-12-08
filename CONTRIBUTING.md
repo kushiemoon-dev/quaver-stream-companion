@@ -25,6 +25,8 @@ go test ./... -count=1
 
 `gofmt -l .` must print nothing, and `go vet` and the tests must pass. Tests use synthetic data, free ports (`127.0.0.1:0`) and temporary folders (`t.TempDir()`). They must never read your real config file, your Quaver folder or the real keyboard, and they must not leave a server running. Add a test that fails without your change.
 
+After a Go module update, rewrite the third party notices with `go test ./packaging -run TestThirdPartyNotices -update`.
+
 ## Measuring coverage
 
 Go: `go test -cover ./...`. CI fails below 85 percent of statements in total.
