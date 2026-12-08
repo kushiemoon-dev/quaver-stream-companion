@@ -93,7 +93,7 @@ func newSource(t *testing.T) (Source, *testutil.FakeDir) {
 
 func TestReportContent(t *testing.T) {
 	src, d := newSource(t)
-	os.WriteFile(src.ConfigPath, []byte(`{"port": 7123, "language": "fr", "keys": {"enabled": true, "k4": ["Q","W","O","P"]}}`), 0o600)
+	os.WriteFile(src.ConfigPath, []byte(`{"port": 7123, "language": "fr", "keys": {"enabled": true, "layout": "5k", "k4": ["Q","W","O","P"], "k5": ["Z","X","SPACE","N","M"], "scratch": "LSHIFT"}}`), 0o600)
 	os.MkdirAll(filepath.Join(src.ThemesDir), 0o755)
 	os.WriteFile(filepath.Join(src.ThemesDir, "mine.css"), []byte("a{}"), 0o600)
 	os.MkdirAll(filepath.Join(src.OverlaysDir, "cool-card"), 0o755)
@@ -106,14 +106,14 @@ func TestReportContent(t *testing.T) {
 
 	for _, want := range []string{
 		"v9.9.9", runtime.GOOS + "/" + runtime.GOARCH, runtime.Version(), "Review this report before you share it",
-		`"port": 7123`, `"language": "fr"`, "[ OK ] quaver_dir", "mine.css", "cool-card",
+		`"port": 7123`, `"language": "fr"`, `"enabled": true`, `"layout": "5k"`, "[ OK ] quaver_dir", "mine.css", "cool-card",
 		"qsc line 80", "qsc line 31", "runtime 80", "runtime 31",
 	} {
 		if !strings.Contains(report, want) {
 			t.Errorf("report lacks %q", want)
 		}
 	}
-	for _, bad := range []string{"qsc line 30\n", "runtime 30\n", `"Q"`, `"W"`, src.Home} {
+	for _, bad := range []string{"qsc line 30\n", "runtime 30\n", `"Q"`, `"W"`, `"Z"`, `"k1"`, `"k5"`, `"k10"`, `"scratch"`, "LSHIFT", src.Home} {
 		if strings.Contains(report, bad) {
 			t.Errorf("report must not contain %q", bad)
 		}
