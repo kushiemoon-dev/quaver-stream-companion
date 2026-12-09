@@ -42,20 +42,18 @@ func TestServeWritesTheTextFilesWhenEnabled(t *testing.T) {
 	defer cancel()
 	runInBackground(t, ctx, cancel, []string{"--quaver-dir", d.Path, "--port", fmt.Sprint(freePort(t)), "--config", cfg})
 
-	file := filepath.Join(filepath.Dir(cfg), "text", "nowplaying.txt")
+	dir := filepath.Join(filepath.Dir(cfg), "text")
+	var now, acc []byte
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
-		if b, _ := os.ReadFile(file); string(b) == "Some Artist - Some Title [Hard]" {
-			acc, _ := os.ReadFile(filepath.Join(filepath.Dir(file), "last_accuracy.txt"))
-			if string(acc) != "98.20%" {
-				t.Fatalf("last_accuracy = %q", acc)
-			}
+		now, _ = os.ReadFile(filepath.Join(dir, "nowplaying.txt"))
+		acc, _ = os.ReadFile(filepath.Join(dir, "last_accuracy.txt"))
+		if string(now) == "Some Artist - Some Title [Hard]" && string(acc) == "98.20%" {
 			return
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	b, _ := os.ReadFile(file)
-	t.Fatalf("nowplaying.txt = %q", b)
+	t.Fatalf("nowplaying.txt = %q, last_accuracy.txt = %q", now, acc)
 }
 
 func TestServeLeavesNoTextFolderWhenDisabled(t *testing.T) {
